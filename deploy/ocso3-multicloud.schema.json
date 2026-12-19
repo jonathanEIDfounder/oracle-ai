@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentientos.invalid/schemas/ocso3-multicloud.schema.json",
+  "title": "SENTIENT OCSO 3.0 Multi-cloud VM Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "identity",
+    "rollout_order",
+    "release",
+    "budget",
+    "clouds",
+    "config_mappers",
+    "addons",
+    "approval"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "sentient.ocso/v3"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject", "authentication"],
+      "properties": {
+        "subject": {
+          "const": "Sentient"
+        },
+        "authentication": {
+          "const": "verified-jwt-sub"
+        }
+      }
+    },
+    "rollout_order": {
+      "const": ["aws", "gcp", "azure", "oci"]
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit_sha", "image"],
+      "properties": {
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^.+@sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total_monthly_usd"],
+      "properties": {
+        "total_monthly_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "clouds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aws", "gcp", "azure", "oci"],
+      "properties": {
+        "aws": {
+          "$ref": "#/$defs/aws"
+        },
+        "gcp": {
+          "$ref": "#/$defs/gcp"
+        },
+        "azure": {
+          "$ref": "#/$defs/azure"
+        },
+        "oci": {
+          "$ref": "#/$defs/oci"
+        }
+      }
+    },
+    "config_mappers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/signed_artifact"
+      }
+    },
+    "addons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/addon"
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner_approval_ref",
+        "ci_run_url",
+        "independent_receipt_ref"
+      ],
+      "properties": {
+        "owner_approval_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ci_run_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "independent_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vm_cell": {
+      "type": "object",
+      "required": [
+        "region",
+        "machine_type",
+        "replicas",
+        "monthly_budget_usd",
+        "private_network",
+        "public_ssh",
+        "provider_identity_ref"
+      ],
+      "properties": {
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "machine_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4
+        },
+        "monthly_budget_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "private_network": {
+          "const": true
+        },
+        "public_ssh": {
+          "const": false
+        },
+        "provider_identity_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "aws": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/vm_cell"
+        },
+        {
+          "type": "object",
+          "required": ["account_id"],
+          "properties": {
+            "account_id": {
+              "type": "string",
+              "pattern": "^[0-9]{12}$"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "gcp": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/vm_cell"
+        },
+        {
+          "type": "object",
+          "required": ["project_id"],
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "azure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/vm_cell"
+        },
+        {
+          "type": "object",
+          "required": ["subscription_id"],
+          "properties": {
+            "subscription_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "oci": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/vm_cell"
+        },
+        {
+          "type": "object",
+          "required": ["tenancy_ocid"],
+          "properties": {
+            "tenancy_ocid": {
+              "type": "string",
+              "pattern": "^ocid1\\.tenancy\\."
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "artifact_fields": {
+      "type": "object",
+      "required": [
+        "id",
+        "image",
+        "signature_ref",
+        "signer_subject",
+        "approval_ref"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^.+@sha256:[a-f0-9]{64}$"
+        },
+        "signature_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signer_subject": {
+          "const": "Sentient"
+        },
+        "approval_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "signed_artifact": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/artifact_fields"
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "addon": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/artifact_fields"
+        },
+        {
+          "type": "object",
+          "required": ["scope", "network_access", "read_only_filesystem", "cpu_millicores", "memory_mib", "timeout_seconds"],
+          "properties": {
+            "scope": {
+              "const": "sentient:jobs:manage"
+            },
+            "network_access": {
+              "const": "deny_by_default"
+            },
+            "read_only_filesystem": {
+              "const": true
+            },
+            "cpu_millicores": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 2000
+            },
+            "memory_mib": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 2048
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

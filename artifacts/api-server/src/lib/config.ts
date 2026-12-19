@@ -78,6 +78,7 @@ const _live = {
   githubPat:     env("GITHUB_PAT"),
   moonshotKey:   env("MOONSHOT_API_KEY"),
   sessionSecret: env("SESSION_SECRET"),
+  sentientHubRegistrationSecret: env("SENTIENT_HUB_REGISTRATION_SECRET"),
 };
 
 export interface SecretPatch {
@@ -85,6 +86,7 @@ export interface SecretPatch {
   githubPat?:     string;
   moonshotKey?:   string;
   sessionSecret?: string;
+  sentientHubRegistrationSecret?: string;
 }
 
 /**
@@ -97,6 +99,9 @@ export function patchSecrets(overrides: SecretPatch): void {
   if (overrides.githubPat     !== undefined) _live.githubPat     = overrides.githubPat;
   if (overrides.moonshotKey   !== undefined) _live.moonshotKey   = overrides.moonshotKey;
   if (overrides.sessionSecret !== undefined) _live.sessionSecret = overrides.sessionSecret;
+  if (overrides.sentientHubRegistrationSecret !== undefined) {
+    _live.sentientHubRegistrationSecret = overrides.sentientHubRegistrationSecret;
+  }
 }
 
 // ── Locked configuration singleton ───────────────────────────────────────────
@@ -111,6 +116,7 @@ export const CONFIG = Object.freeze({
   get githubPat()     { return _live.githubPat; },
   get moonshotKey()   { return _live.moonshotKey; },
   get sessionSecret() { return _live.sessionSecret; },
+  get sentientHubRegistrationSecret() { return _live.sentientHubRegistrationSecret; },
 
   // GitHub deploy targets — LOCKED, never read from env
   github: Object.freeze({

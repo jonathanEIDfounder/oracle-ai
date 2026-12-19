@@ -6,6 +6,7 @@
  * Returns the sealed baseline record so the UI can display live governor info.
  */
 
+import { timingSafeEqual }      from "node:crypto";
 import { Router }              from "express";
 import { db }                  from "@workspace/db";
 import { sentientBaselineTable, sentientStateTable } from "@workspace/db";
@@ -433,9 +434,21 @@ router.post("/sentient/hub/mec-discover", async (req, res) => {
 });
 
 // ── POST /api/sentient/hub/register ─────────────────────────────────────────
-// Any device, any OS, any terminal registers here to become an M2M peer.
-// Returns a token used for all subsequent hub calls.
+// Registration is disabled unless a deployment secret is explicitly configured.
 router.post("/sentient/hub/register", (req, res) => {
+  const registrationSecret = (req.headers["x-sentient-hub-registration"] as string) ?? "";
+  const configuredSecret = CONFIG.sentientHubRegistrationSecret;
+  let registrationAllowed = false;
+  if (configuredSecret && registrationSecret) {
+    const supplied = Buffer.from(registrationSecret);
+    const expected = Buffer.from(configuredSecret);
+    registrationAllowed =
+      supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  }
+  if (!registrationAllowed) {
+    res.status(403).json({ ok: false, error: "hub registration disabled" });
+    return;
+  }
   const { name = "unknown", platform = "unknown", arch = "unknown", network = "unknown" } =
     (req.body ?? {}) as Record<string, string>;
 
@@ -513,6 +526,10 @@ router.get("/sentient/hub/peers", (req, res) => {
 // Sovereign broadcasts a message to ALL connected SSE peers simultaneously.
 // Requires HMAC signature over the message body.
 router.post("/sentient/hub/broadcast", (req, res) => {
+  if (!CONFIG.sentientHubRegistrationSecret) {
+    res.status(403).json({ ok: false, error: "hub broadcast disabled" });
+    return;
+  }
   const { message, sig } = (req.body ?? {}) as { message?: string; sig?: string };
   if (!message || !sig) {
     res.status(400).json({ ok: false, error: "message and sig required" });
